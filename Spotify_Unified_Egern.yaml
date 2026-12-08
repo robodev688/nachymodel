@@ -1,6 +1,6 @@
 name: Spotify 去广告与解锁（Egern 融合版）
-description: 融合 app2smile、001ProMax 与可莉规则，自动清除 If-None-Match 避免 304 跳过脚本、显式声明全球 spclient 域名、无损 Protobuf 补丁引擎（保留未知字段，兼容 Egern 及 iOS 17–27）。首次启用后请划掉重开或退出重登 Spotify（音质勿选极高）。
-author: app2smile & 001ProMax & Kelee (Egern Unified)
+description: 适配 Spotify 8.x/9.1/9.2+（iOS 17–27）：完整拦截 bootstrap、customize 与 9.2 新版 nebula/attributes、remote-config-resolver，清除 If-None-Match/If-Modified-Since 防 304 回退免费状态，无损 Protobuf 补丁解锁去广告、任意点播与进度条拖动。更新后请划掉重开或重登 Spotify（音质勿选极高）。
+author: app2smile & 001ProMax & Kelee & EeveeRef (Egern Unified v3)
 homepage: https://apps.apple.com/app/id324684580
 icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Spotify.png
 
@@ -10,8 +10,12 @@ compat_arguments:
 
 header_rewrites:
 - delete:
-    match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/(?:bootstrap|user-customization-service)
+    match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/(?:bootstrap|user-customization-service|nebula\/v1\/configuration\/attributes|remote-config-resolver\/v3\/configuration)
     name: If-None-Match
+    type: request
+- delete:
+    match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/(?:bootstrap|user-customization-service|nebula\/v1\/configuration\/attributes|remote-config-resolver\/v3\/configuration)
+    name: If-Modified-Since
     type: request
 
 url_rewrites:
@@ -19,7 +23,7 @@ url_rewrites:
   location: https://$1/$2/$3&platform=ipad
 
 map_locals:
-- match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/(?:ads?\/|ad-|capping-api\/|gabo-receiver-service\/|net-fortune\/|pendragon)
+- match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/(?:ads?\/|ad-|capping-api\/|gabo-receiver-service\/|net-fortune\/|pendragon|dac\/view\/v1\/|esperanto\/.*(?:ad|slot)|premium-marketing\/upsellOffer|trials-facade\/start-trial|select-ondemand-set)
   status_code: 200
   headers:
     Content-Type: application/json; charset=utf-8
@@ -28,7 +32,7 @@ map_locals:
 scriptings:
 - http_response:
     name: Spotify Protobuf 解锁与净化
-    match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/(?:bootstrap|user-customization-service)
+    match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/(?:bootstrap|user-customization-service|nebula\/v1\/configuration\/attributes|remote-config-resolver\/v3\/configuration)
     script_url: https://raw.githubusercontent.com/robodev688/nachymodel/main/Spotify_Unified.js
     env:
       _compat.$argument: '{"tab":{{{tab}}},"useractivity":{{{useractivity}}}}'
