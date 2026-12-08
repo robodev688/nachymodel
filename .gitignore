@@ -1,0 +1,7 @@
+# Protect personal Egern configs, tokens, and certificates from accidental upload
+Egern_My.yaml
+*My*.yaml
+*.p12
+*.pem
+*.key
+Bilibili_Sparkle_Kelee.yaml

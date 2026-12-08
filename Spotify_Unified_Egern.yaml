@@ -1,0 +1,47 @@
+name: Spotify 去广告与解锁（Egern 融合版）
+description: 融合 001ProMax（完整新版解锁字段）与可莉 Spotify_remove_ads（QUIC 拦截、底栏精简、Apple 接力与标准 JS 接口），采用无损 Protobuf 补丁引擎（保留未知字段，兼容 Egern 及 iOS 17–27）。首次启用或修改参数后，请退出并重新登录 Spotify（音质勿选极高）。
+author: app2smile & 001ProMax & Kelee (Egern Unified)
+homepage: https://apps.apple.com/app/id324684580
+icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Spotify.png
+
+compat_arguments:
+  tab: 'true'
+  useractivity: 'true'
+
+rules:
+- and:
+    match:
+    - domain_suffix:
+        match: spotify.com
+    - protocol:
+        match: quic
+    policy: REJECT
+
+url_rewrites:
+- match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/artistview\/v1\/artist\/(.*)&platform=iphone
+  location: https://spclient.wg.spotify.com/artistview/v1/artist/$1&platform=ipad
+
+map_locals:
+- match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/(?:ad-|pendragon)
+  status_code: 200
+  headers:
+    Content-Type: application/json; charset=utf-8
+  body: '{}'
+
+scriptings:
+- http_response:
+    name: Spotify Protobuf 解锁与净化
+    match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/(?:bootstrap|user-customization-service)
+    script_url: https://raw.githubusercontent.com/robodev688/nachymodel/main/Spotify_Unified.js
+    env:
+      _compat.$argument: '{"tab":{{{tab}}},"useractivity":{{{useractivity}}}}'
+    body_required: true
+    binary_body: true
+    max_size: 4194304
+    timeout: 10
+
+mitm:
+  hostnames:
+    includes:
+    - '*-spclient.spotify.com'
+    - spclient.wg.spotify.com
