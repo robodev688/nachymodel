@@ -521,28 +521,30 @@
     });
   }
 
-  function patchUcsResponse(buf, opts) {
+  function patchUcsResponse(buf, opts, stats) {
     return transformMessage(buf, function (f) {
       if (f.fieldNo === 1 && f.wireType === 2) {
+        stats.resolveFound = true;
         return makeLenField(1, patchResolveSuccess(f.data, opts));
       }
       if (f.fieldNo === 3 && f.wireType === 2) {
+        stats.attrsFound = true;
         return makeLenField(3, patchAccountAttributesSuccess(f.data));
       }
       return undefined;
     });
   }
 
-  function patchUcsContainer(buf, opts) {
+  function patchUcsContainer(buf, opts, stats) {
     return transformMessage(buf, function (f) {
       if (f.fieldNo === 1 && f.wireType === 2) {
-        return makeLenField(1, patchUcsResponse(f.data, opts));
+        return makeLenField(1, patchUcsResponse(f.data, opts, stats));
       }
       return undefined;
     });
   }
 
-  function patchBootstrapResponse(buf, opts) {
+  function patchBootstrapResponse(buf, opts, stats) {
     // BootstrapResponse.ucsResponseV0 (2) -> success (1) -> customization (1)
     return transformMessage(buf, function (f) {
       if (f.fieldNo === 2 && f.wireType === 2) {
@@ -550,7 +552,7 @@
           if (f2.fieldNo === 1 && f2.wireType === 2) {
             var inner = transformMessage(f2.data, function (f3) {
               if (f3.fieldNo === 1 && f3.wireType === 2) {
-                return makeLenField(1, patchUcsContainer(f3.data, opts));
+                return makeLenField(1, patchUcsContainer(f3.data, opts, stats));
               }
               return undefined;
             });
@@ -564,6 +566,12 @@
     });
   }
 
+  function log(msg) {
+    if (typeof console !== "undefined" && console.log) {
+      console.log("[Spotify_Unified] " + msg);
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // 5. Entry Point
   // ---------------------------------------------------------------------------
@@ -573,36 +581,54 @@
       return;
     }
 
-    if (getStatus($response) !== 200) {
+    var url = String($request.url || "");
+    var status = getStatus($response);
+    if (status !== 200) {
+      log("Skip status=" + status + " url=" + url);
       $done({});
       return;
     }
 
     var bodyBytes = toUint8Array($response.body);
     if (!bodyBytes || bodyBytes.length === 0) {
+      log("Skip empty/unsupported body url=" + url);
       $done({});
       return;
     }
 
     var rawArg = typeof $argument !== "undefined" ? $argument : null;
     var opts = parseOptions(rawArg);
-    var url = String($request.url || "");
+    var stats = { resolveFound: false, attrsFound: false };
 
     var outBytes = null;
     if (/\/user-customization-service\//i.test(url)) {
-      outBytes = patchUcsContainer(bodyBytes, opts);
+      outBytes = patchUcsContainer(bodyBytes, opts, stats);
     } else if (/\/bootstrap\//i.test(url)) {
-      outBytes = patchBootstrapResponse(bodyBytes, opts);
+      outBytes = patchBootstrapResponse(bodyBytes, opts, stats);
     } else {
       $done({});
       return;
     }
 
+    log(
+      "Patched " +
+        (url.indexOf("/bootstrap/") !== -1 ? "bootstrap" : "customize") +
+        " in=" +
+        bodyBytes.length +
+        "B out=" +
+        outBytes.length +
+        "B attrs=" +
+        stats.attrsFound +
+        " cfg=" +
+        stats.resolveFound +
+        " tab=" +
+        opts.tab +
+        " ua=" +
+        opts.useractivity
+    );
     $done({ body: outBytes });
   } catch (err) {
-    if (typeof console !== "undefined" && console.log) {
-      console.log("[Spotify_Unified] Error: " + (err && err.message ? err.message : err));
-    }
+    log("Error: " + (err && err.message ? err.message : err));
     if (typeof $done === "function") $done({});
   }
 })();

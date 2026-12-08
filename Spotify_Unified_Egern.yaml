@@ -1,5 +1,5 @@
 name: Spotify 去广告与解锁（Egern 融合版）
-description: 融合 001ProMax（完整新版解锁字段）与可莉 Spotify_remove_ads（QUIC 拦截、底栏精简、Apple 接力与标准 JS 接口），采用无损 Protobuf 补丁引擎（保留未知字段，兼容 Egern 及 iOS 17–27）。首次启用或修改参数后，请退出并重新登录 Spotify（音质勿选极高）。
+description: 融合 app2smile、001ProMax 与可莉规则，自动清除 If-None-Match 避免 304 跳过脚本、显式声明全球 spclient 域名、无损 Protobuf 补丁引擎（保留未知字段，兼容 Egern 及 iOS 17–27）。首次启用后请划掉重开或退出重登 Spotify（音质勿选极高）。
 author: app2smile & 001ProMax & Kelee (Egern Unified)
 homepage: https://apps.apple.com/app/id324684580
 icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Spotify.png
@@ -8,21 +8,18 @@ compat_arguments:
   tab: 'true'
   useractivity: 'true'
 
-rules:
-- and:
-    match:
-    - domain_suffix:
-        match: spotify.com
-    - protocol:
-        match: quic
-    policy: REJECT
+header_rewrites:
+- delete:
+    match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/(?:bootstrap|user-customization-service)
+    name: If-None-Match
+    type: request
 
 url_rewrites:
-- match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/artistview\/v1\/artist\/(.*)&platform=iphone
-  location: https://spclient.wg.spotify.com/artistview/v1/artist/$1&platform=ipad
+- match: ^https:\/\/((?:\w+-spclient|spclient\.wg)\.spotify\.com)(?::443)?\/(artistview\/v1\/artist|album-entity-view\/v2\/album)\/(.*)&platform=iphone
+  location: https://$1/$2/$3&platform=ipad
 
 map_locals:
-- match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/(?:ad-|pendragon)
+- match: ^https:\/\/(?:\w+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/(?:ads?\/|ad-|capping-api\/|gabo-receiver-service\/|net-fortune\/|pendragon)
   status_code: 200
   headers:
     Content-Type: application/json; charset=utf-8
@@ -43,5 +40,10 @@ scriptings:
 mitm:
   hostnames:
     includes:
-    - '*-spclient.spotify.com'
     - spclient.wg.spotify.com
+    - gae2-spclient.spotify.com
+    - gew4-spclient.spotify.com
+    - guc3-spclient.spotify.com
+    - gue1-spclient.spotify.com
+    - ap-spclient.spotify.com
+    - '*-spclient.spotify.com'
