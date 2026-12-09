@@ -156,7 +156,7 @@ function buildDnsConfig() {
  * 策略组配置
  * - `代理节点` 仅包含订阅全部节点（不含子策略组）
  * - 各业务策略组仅包含子策略组（不含单个节点）
- * - 地区组使用 `url-test` 自动择优筛选对应地区节点
+ * - 地区组使用 `select` 手动选择对应地区节点（不隐藏）
  */
 function buildProxyGroups() {
   const qure = "https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color";
@@ -173,17 +173,11 @@ function buildProxyGroups() {
 
   const makeRegion = (name, filter, icon) => ({
     name,
-    type: "url-test",
+    type: "select",
     url: proxyLatencyTestUrl,
-    interval: 300,
-    timeout: 3000,
-    tolerance: 50,
-    lazy: true,
-    "max-failed-times": 3,
     "include-all": true,
     filter,
     icon,
-    hidden: true,
   });
 
   const regions = ["香港节点", "台湾节点", "狮城节点", "日本节点", "美国节点"];
@@ -213,12 +207,12 @@ function buildProxyGroups() {
     makeSelect("Binance", ["狮城节点", "代理节点", "香港节点", "台湾节点", "日本节点", "美国节点"], `${qure}/Cryptocurrency_1.png`),
     makeSelect("Apple", ["DIRECT", "代理节点", ...regions], `${qure}/Apple.png`),
     makeSelect("微软服务", ["DIRECT", "代理节点", ...regions], `${qure}/Microsoft.png`),
-    makeSelect("BiliBili", ["DIRECT", "台湾节点", "香港节点", "代理节点", "狮城节点", "日本节点", "美国节点"], `${wool}/BiliBili.png`, { hidden: true }),
+    makeSelect("BiliBili", ["DIRECT", "台湾节点", "香港节点", "代理节点", "狮城节点", "日本节点", "美国节点"], `${wool}/BiliBili.png`),
     makeSelect("PayPal", ["DIRECT", "代理节点", "香港节点", "狮城节点", "台湾节点", "日本节点", "美国节点"], `${qure}/PayPal.png`),
-    makeSelect("Emby", ["DIRECT", "代理节点", ...regions], `${qure}/Emby.png`, { hidden: true }),
-    makeSelect("China", ["DIRECT", "代理节点", ...regions], `${qure}/China.png`, { url: directLatencyTestUrl, hidden: true }),
+    makeSelect("Emby", ["DIRECT", "代理节点", ...regions], `${qure}/Emby.png`),
+    makeSelect("China", ["DIRECT", "代理节点", ...regions], `${qure}/China.png`, { url: directLatencyTestUrl }),
 
-    // 地区自动测速分组（默认折叠隐藏，供上方策略组调用）
+    // 地区手动选择分组（不隐藏，同时供上方策略组调用）
     makeRegion("香港节点", "(?i)🇭🇰|香港|(\\b(HK|Hong)\\b)", `${qure}/Hong_Kong.png`),
     makeRegion("日本节点", "(?i)🇯🇵|日本|东京|(\\b(JP|Japan)\\b)", `${qure}/Japan.png`),
     makeRegion("狮城节点", "(?i)🇸🇬|新加坡|狮|(\\b(SG|Singapore)\\b)", `${qure}/Singapore.png`),
