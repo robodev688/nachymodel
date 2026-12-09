@@ -1,24 +1,12 @@
 /***
  * Clash Party (Mihomo Party) 全局覆写脚本
- * 按 Egern 配置改造并针对桌面端 Mihomo 精简去重（无真实节点/订阅信息，无 Egern 模块插件）
+ * 按 Egern 配置改造并针对桌面端 Mihomo 精简去重（无节点/订阅信息，无 Egern 模块插件）
  *
  * 使用说明：
  * 1. 在 Clash Party -> 覆写 中导入本脚本并绑定到你的订阅。
- * 2. 如需给 `Jc-Lxy` / `Jc-Xsy` 挂载独立订阅，只需在本地修改下方 `externalSubscriptions` 中的占位符为真实链接；
- *    公开仓库请始终保持占位符，切勿提交真实订阅链接。
- * 3. 若需对应 Egern 的 `vif_only: true`，请在 Clash Party 界面开启虚拟网卡（TUN 模式）。
- * 4. 在 Clash Party 的 DNS 设置中请避免开启会强行覆盖覆写脚本的开关。
+ * 2. 若需对应 Egern 的 `vif_only: true`，请在 Clash Party 界面开启虚拟网卡（TUN 模式）。
+ * 3. 在 Clash Party 的 DNS 设置中请避免开启会强行覆盖覆写脚本的开关。
  */
-
-/**
- * 独立机场订阅链接配置（公开仓库保持占位符；本地使用时替换为真实 https://... 订阅链接即可生效）
- * - 填写真实链接：自动创建独立 proxy-provider，对应策略组内仅显示该订阅的全部节点（不含其他节点或策略组，且不混入其他组）
- * - 保持占位符或留空：对应策略组自动以 DIRECT 占位，不发起无效请求、Mihomo 启动不报错
- */
-const externalSubscriptions = {
-  "Jc-Lxy": "YOUR_JC_LXY_SUBSCRIBE_URL",
-  "Jc-Xsy": "YOUR_JC_XSY_SUBSCRIBE_URL",
-};
 
 /**
  * 屏蔽公网 UDP 443（QUIC/HTTP3）开关，强制回退到更稳定的 TCP
@@ -165,84 +153,21 @@ function buildDnsConfig() {
 }
 
 /**
- * 独立机场订阅源构造（仅当对应链接替换为真实 http(s) URL 时才注册 proxy-provider，且与其他策略组严格隔离）
+ * 策略组配置（通过 `include-all: true` 动态读取订阅节点；地区组使用 `url-test` 自动择优）
  */
-function getExternalProviderName(groupName) {
-  return `Provider-${groupName}`;
-}
-
-function isValidSubscriptionUrl(url) {
-  return (
-    typeof url === "string" &&
-    /^https?:\/\//i.test(url.trim()) &&
-    !url.includes("YOUR_JC_")
-  );
-}
-
-function buildExtraProxyProviders() {
-  const providers = {};
-  for (const [groupName, rawUrl] of Object.entries(externalSubscriptions)) {
-    if (!isValidSubscriptionUrl(rawUrl)) continue;
-    providers[getExternalProviderName(groupName)] = {
-      type: "http",
-      url: rawUrl.trim(),
-      interval: 86400,
-      "health-check": {
-        enable: true,
-        url: proxyLatencyTestUrl,
-        interval: 300,
-        timeout: 5000,
-        lazy: true,
-      },
-    };
-  }
-  return providers;
-}
-
-/**
- * 策略组配置
- * - 主订阅节点通过 `include-all-proxies: true`（及原有 `proxy-providers`）读取，彻底隔离独立机场 provider
- * - `Jc-Lxy` / `Jc-Xsy`：配置了真实链接时仅展示该订阅全部节点（无其他节点和策略组）；未配置时以 `DIRECT` 占位
- */
-function buildProxyGroups(baseProviderNames, activeExtraProviders) {
+function buildProxyGroups() {
   const qure = "https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color";
   const wool = "https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps";
-  const airportIcon = "https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/Twoandz9/Fishchip.png";
-
-  const baseInclude =
-    baseProviderNames.length > 0
-      ? { "include-all-proxies": true, use: [...baseProviderNames] }
-      : { "include-all-proxies": true };
 
   const makeSelect = (name, proxies, icon, extra = {}) => ({
     name,
     type: "select",
     url: proxyLatencyTestUrl,
     proxies,
-    ...baseInclude,
+    "include-all": true,
     icon,
     ...extra,
   });
-
-  const makeAirportGroup = (name) => {
-    const providerName = getExternalProviderName(name);
-    if (activeExtraProviders[providerName]) {
-      return {
-        name,
-        type: "select",
-        url: proxyLatencyTestUrl,
-        use: [providerName],
-        icon: airportIcon,
-      };
-    }
-    return {
-      name,
-      type: "select",
-      url: proxyLatencyTestUrl,
-      proxies: ["DIRECT"],
-      icon: airportIcon,
-    };
-  };
 
   const makeRegion = (name, filter, icon) => ({
     name,
@@ -253,7 +178,7 @@ function buildProxyGroups(baseProviderNames, activeExtraProviders) {
     tolerance: 50,
     lazy: true,
     "max-failed-times": 3,
-    ...baseInclude,
+    "include-all": true,
     filter,
     icon,
     hidden: true,
@@ -266,9 +191,7 @@ function buildProxyGroups(baseProviderNames, activeExtraProviders) {
 
   return [
     makeSelect("兜底分流", ["代理节点", ...regions, "DIRECT"], `${qure}/Final.png`),
-    makeSelect("代理节点", [...regionsHkSgOrder, "Jc-Lxy", "Jc-Xsy", "DIRECT"], `${qure}/Quantumult_X.png`),
-    makeAirportGroup("Jc-Lxy"),
-    makeAirportGroup("Jc-Xsy"),
+    makeSelect("代理节点", [...regionsHkSgOrder, "DIRECT"], `${qure}/Quantumult_X.png`),
     makeSelect("YouTube", ["代理节点", ...regions], `${wool}/YouTube_01.png`),
     makeSelect("Google 服务", ["代理节点", ...regionsSgFirst], `${qure}/Google_Search.png`),
     makeSelect("Telegram", ["狮城节点", "代理节点", "香港节点", "台湾节点", "日本节点", "美国节点"], `${qure}/Telegram.png`),
@@ -284,7 +207,7 @@ function buildProxyGroups(baseProviderNames, activeExtraProviders) {
     makeSelect("微软服务", ["DIRECT", "代理节点", ...regions], `${qure}/Microsoft.png`),
     makeSelect("BiliBili", ["DIRECT", "台湾节点", "香港节点", "代理节点", "狮城节点", "日本节点", "美国节点"], `${wool}/BiliBili.png`, { hidden: true }),
     makeSelect("PayPal", ["DIRECT", "代理节点", "香港节点", "狮城节点", "台湾节点", "日本节点", "美国节点"], `${qure}/PayPal.png`),
-    makeSelect("Emby", ["DIRECT", "Jc-Xsy", "代理节点", ...regions], `${qure}/Emby.png`, { hidden: true }),
+    makeSelect("Emby", ["DIRECT", "代理节点", ...regions], `${qure}/Emby.png`, { hidden: true }),
     makeSelect("China", ["DIRECT", "代理节点", ...regions], `${qure}/China.png`, { url: directLatencyTestUrl, hidden: true }),
 
     // 地区自动测速分组（默认折叠隐藏，供上方策略组调用）
@@ -417,28 +340,14 @@ function buildRules() {
 
 // 程序入口
 function main(config) {
-  config = config && typeof config === "object" ? config : {};
+  const proxyCount = Array.isArray(config?.proxies) ? config.proxies.length : 0;
+  const proxyProviderCount =
+    config?.["proxy-providers"] !== null &&
+    typeof config?.["proxy-providers"] === "object"
+      ? Object.keys(config["proxy-providers"]).length
+      : 0;
 
-  const proxyCount = Array.isArray(config.proxies) ? config.proxies.length : 0;
-  const existingProviders =
-    config["proxy-providers"] !== null &&
-    typeof config["proxy-providers"] === "object"
-      ? { ...config["proxy-providers"] }
-      : {};
-  const extraProviders = buildExtraProxyProviders();
-  const extraProviderNameSet = new Set(
-    Object.keys(externalSubscriptions).map(getExternalProviderName)
-  );
-  // 记录订阅原有的 proxy-providers，确保独立机场 provider 不会混入其他策略组
-  const baseProviderNames = Object.keys(existingProviders).filter(
-    (name) => !extraProviderNameSet.has(name)
-  );
-  const mergedProviders = {
-    ...existingProviders,
-    ...extraProviders,
-  };
-
-  if (proxyCount === 0 && Object.keys(mergedProviders).length === 0) {
+  if (proxyCount === 0 && proxyProviderCount === 0) {
     throw new Error("配置文件中未找到任何代理");
   }
 
@@ -480,11 +389,8 @@ function main(config) {
     },
   };
 
-  // 合并独立订阅源（未填真实链接时不写入空 proxy-providers），并覆写策略组、规则集与规则
-  if (Object.keys(mergedProviders).length > 0) {
-    config["proxy-providers"] = mergedProviders;
-  }
-  config["proxy-groups"] = buildProxyGroups(baseProviderNames, extraProviders);
+  // 覆写策略组、规则集与分流规则（保留订阅原有的 proxies 与 proxy-providers）
+  config["proxy-groups"] = buildProxyGroups();
   config["rule-providers"] = buildRuleProviders();
   config["rules"] = buildRules();
 
