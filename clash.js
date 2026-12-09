@@ -153,7 +153,10 @@ function buildDnsConfig() {
 }
 
 /**
- * 策略组配置（通过 `include-all: true` 动态读取订阅节点；地区组使用 `url-test` 自动择优）
+ * 策略组配置
+ * - `代理节点` 仅包含订阅全部节点（不含子策略组）
+ * - 各业务策略组仅包含子策略组（不含单个节点）
+ * - 地区组使用 `url-test` 自动择优筛选对应地区节点
  */
 function buildProxyGroups() {
   const qure = "https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color";
@@ -164,7 +167,6 @@ function buildProxyGroups() {
     type: "select",
     url: proxyLatencyTestUrl,
     proxies,
-    "include-all": true,
     icon,
     ...extra,
   });
@@ -191,7 +193,13 @@ function buildProxyGroups() {
 
   return [
     makeSelect("兜底分流", ["代理节点", ...regions, "DIRECT"], `${qure}/Final.png`),
-    makeSelect("代理节点", [...regionsHkSgOrder, "DIRECT"], `${qure}/Quantumult_X.png`),
+    {
+      name: "代理节点",
+      type: "select",
+      url: proxyLatencyTestUrl,
+      "include-all": true,
+      icon: `${qure}/Quantumult_X.png`,
+    },
     makeSelect("YouTube", ["代理节点", ...regions], `${wool}/YouTube_01.png`),
     makeSelect("Google 服务", ["代理节点", ...regionsSgFirst], `${qure}/Google_Search.png`),
     makeSelect("Telegram", ["狮城节点", "代理节点", "香港节点", "台湾节点", "日本节点", "美国节点"], `${qure}/Telegram.png`),
